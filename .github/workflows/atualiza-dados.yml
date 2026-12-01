@@ -26,6 +26,19 @@ jobs:
             src/empirico/_cache
           key: downloads-${{ github.run_id }}
           restore-keys: downloads-
+      # Segunda via para o arquivo do Tesouro Direto (~15 MB): o servidor às vezes recusa conexões do Python
+      # a partir da nuvem. O curl tenta com as próprias repetições; só aceita o arquivo se for o CSV esperado.
+      - name: Baixa o arquivo do Tesouro Direto (segunda via, curl)
+        continue-on-error: true
+        run: |
+          mkdir -p src/empirico/_cache
+          URL="https://www.tesourotransparente.gov.br/ckan/dataset/df56aa42-484a-4a59-8184-7676580c81e3/resource/796d2059-14e9-44e3-80c9-2d9e30b405c1/download/PrecoTaxaTesouroDireto.csv"
+          if curl -fsSL --retry 6 --retry-all-errors --retry-delay 30 --max-time 900 -A "Mozilla/5.0" -o /tmp/td.csv "$URL"              && head -c 300 /tmp/td.csv | grep -q "Tipo Titulo"; then
+            mv /tmp/td.csv src/empirico/_cache/PrecoTaxaTesouroDireto.csv
+            echo "Tesouro Direto baixado pelo curl: $(wc -c < src/empirico/_cache/PrecoTaxaTesouroDireto.csv) bytes"
+          else
+            echo "::warning title=Tesouro Direto::curl não conseguiu baixar; o build tentará pelo Python e, se falhar, usará a cópia anterior"
+          fi
       - name: Baixa dados, gera cenários e testa
         run: python build.py --dados
       - name: Publica se houve mudança nos dados

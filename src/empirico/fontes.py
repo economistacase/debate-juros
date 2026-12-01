@@ -51,24 +51,36 @@ def _cache_json(nome: str, produtor, renovar: bool):
     except Exception as e:
         if not arq.exists():
             raise
-        AVISOS.append(f"{nome}: download falhou ({e}); usada a cópia anterior")
+        AVISOS.append(f"{nome}: download falhou ({e}); usada a cópia de {data_arquivo(arq)}")
         return json.loads(arq.read_text(encoding="utf-8"))
     arq.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
     return dados
 
 
-def tesouro_direto(renovar: bool = False) -> pd.DataFrame:
-    """Taxas diárias do Tesouro Direto (todas as famílias de títulos)."""
+def idade_horas(arq: Path) -> float:
+    return (time.time() - arq.stat().st_mtime) / 3600.0
+
+
+def data_arquivo(arq: Path) -> str:
+    return time.strftime("%d/%m/%Y", time.localtime(arq.stat().st_mtime))
+
+
+def tesouro_direto(renovar: bool = False, validade_horas: float = 12.0) -> pd.DataFrame:
+    """Taxas diárias do Tesouro Direto (todas as famílias de títulos).
+
+    Com `renovar`, baixa de novo, salvo se já houver cópia com menos de `validade_horas` (por exemplo,
+    a baixada pelo `curl` no robô do GitHub, que é a segunda via quando o servidor recusa o Python)."""
     CACHE.mkdir(exist_ok=True)
     arq = CACHE / "PrecoTaxaTesouroDireto.csv"
-    if renovar or not arq.exists():
+    recente = arq.exists() and idade_horas(arq) < validade_horas
+    if (renovar and not recente) or not arq.exists():
         try:
             # arquivo de ~15 MB, servidor instável: mais tentativas, tempo limite e esperas maiores (5 s a 2 min)
             arq.write_bytes(_get(URL_TD, binario=True, tentativas=7, timeout=300, espera=5.0))
         except Exception as e:
             if not arq.exists():
                 raise
-            AVISOS.append(f"Tesouro Direto: download falhou ({e}); usada a cópia anterior")
+            AVISOS.append(f"Tesouro Direto: download falhou ({e}); usada a cópia de {data_arquivo(arq)}")
     df = pd.read_csv(arq, sep=";", decimal=",")
     df["data"] = pd.to_datetime(df["Data Base"], dayfirst=True)
     df["vencimento"] = pd.to_datetime(df["Data Vencimento"], dayfirst=True)

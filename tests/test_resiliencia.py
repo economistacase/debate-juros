@@ -23,11 +23,15 @@ def _conexao_derrubada(*a, **k):
 
 
 def test_tesouro_fora_do_ar_usa_copia_anterior(cache_temporario, monkeypatch):
-    (cache_temporario / "PrecoTaxaTesouroDireto.csv").write_text(CSV_MINIMO, encoding="utf-8")
+    import os, time as _t
+    arq = cache_temporario / "PrecoTaxaTesouroDireto.csv"
+    arq.write_text(CSV_MINIMO, encoding="utf-8")
+    antigo = _t.time() - 7 * 24 * 3600                                  # cópia da semana anterior
+    os.utime(arq, (antigo, antigo))
     monkeypatch.setattr(fontes, "_get", _conexao_derrubada)
     df = fontes.tesouro_direto(renovar=True)
     assert len(df) == 1 and df["taxa"].iloc[0] == pytest.approx(13.10)
-    assert any("Tesouro Direto" in a and "cópia anterior" in a for a in fontes.AVISOS)
+    assert any("Tesouro Direto" in a and "cópia de" in a for a in fontes.AVISOS)
 
 
 def test_tesouro_fora_do_ar_sem_copia_falha(cache_temporario, monkeypatch):
@@ -70,3 +74,23 @@ def test_avisos_vao_para_o_resumo_do_github(tmp_path, monkeypatch, capsys):
     build.relatar_avisos(["Tesouro Direto: conexão derrubada. Mantida a versão anterior."])
     assert "::warning" in capsys.readouterr().out
     assert "Tesouro Direto" in resumo.read_text(encoding="utf-8")
+
+
+def test_copia_recente_do_curl_dispensa_novo_download(cache_temporario, monkeypatch):
+    """No robô, o curl baixa antes; o Python reaproveita a cópia recente em vez de baixar de novo."""
+    (cache_temporario / "PrecoTaxaTesouroDireto.csv").write_text(CSV_MINIMO, encoding="utf-8")
+    chamadas = []
+    monkeypatch.setattr(fontes, "_get", lambda *a, **k: chamadas.append(a) or b"")
+    df = fontes.tesouro_direto(renovar=True)
+    assert chamadas == [] and len(df) == 1 and fontes.AVISOS == []
+
+
+def test_copia_antiga_forca_novo_download(cache_temporario, monkeypatch):
+    import os, time as _t
+    arq = cache_temporario / "PrecoTaxaTesouroDireto.csv"
+    arq.write_text(CSV_MINIMO, encoding="utf-8")
+    antigo = _t.time() - 3 * 24 * 3600
+    os.utime(arq, (antigo, antigo))
+    monkeypatch.setattr(fontes, "_get", _conexao_derrubada)
+    fontes.tesouro_direto(renovar=True)
+    assert any("cópia de" in a for a in fontes.AVISOS)          # tentou baixar, falhou e informou a data da cópia
