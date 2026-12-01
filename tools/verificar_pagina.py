@@ -234,7 +234,9 @@ def main() -> int:
             nec_txt = f"{nec:.1f}".replace(".", ",") + " p.p."
             lim_txt = f"{tr.limiar_consumo(tr.ParTransmissao(s=float(r.get('c4_s', 0)) / 100)):.2f}".replace(".", ",")
             checar(r.get("conf_transmissao") == "✓ ", "motor dos Blocos 4 e 5 confere com o Python")
-            checar(r.get("c4_s") == "43.7", f"Bloco 4 começa com o dado do SGS (s = {r.get('c4_s')}%)")
+            painel = json.loads((DOCS / "data" / "painel.json").read_text(encoding="utf-8"))
+            s_sgs = round(painel["extras"]["credito_direcionado_pct"]["valor"], 1)     # muda a cada atualização do SGS
+            checar(abs(float(r.get("c4_s", -1)) - s_sgs) < 1e-9, f"Bloco 4 começa com o dado do SGS (s = {r.get('c4_s')}%, SGS: {s_sgs}%)")
             checar(r.get("c4_nec") == nec_txt, f"aperto necessário {r.get('c4_nec')} (Python: {nec_txt})")
             checar(r.get("c5_lim") == lim_txt, f"limiar c* {r.get('c5_lim')} (Python: {lim_txt})")
             checar(r.get("c5_rs", "").startswith("R$"), f"renda de juros em R$ a partir da Nota ({r.get('c5_rs')})")
@@ -250,7 +252,10 @@ def main() -> int:
     abas = r.get("abas", [])
     checar(len(abas) == 3 and all(n > 0 and ok for _, n, ok in abas), f"abas do Bloco 3 {abas}")
     checar(r.get("periodos_ok") is True, "seletor de período")
-    checar(r.get("levar_selic") == "13.75", f"ponte dados → laboratório (Selic {r.get('levar_selic')})")
+    meta = json.loads((DOCS / "data" / "painel.json").read_text(encoding="utf-8"))["placar"]["selic_meta"]["valor"]
+    selic_slider = round(meta / 0.25) * 0.25                                   # muda a cada decisão do Copom
+    checar(abs(float(r.get("levar_selic", -1)) - selic_slider) < 1e-9,
+           f"ponte dados → laboratório (Selic {r.get('levar_selic')}; meta Selic: {meta})")
     checar(r.get("b4_rel_s0") == "100%", f"Bloco 4: sem direcionado, potência relativa 100% ({r.get('b4_rel_s0')})")
     checar(r.get("b5_liq_c09", "").startswith("+") and "domina: subir" in r.get("b5_leitura", ""),
            f"Bloco 5: com c = 0,9 o aperto aquece ({r.get('b5_liq_c09')})")

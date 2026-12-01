@@ -1,9 +1,9 @@
-# Atualiza os dados do BCB (SGS + Focus) toda semana e publica se algo mudou.
-# As séries fiscais saem no fim de cada mês; a Selic e o Focus mudam com mais frequência.
+# Atualiza os dados do BCB (SGS, Focus, Nota Fiscal) e do Tesouro Direto toda semana e publica se algo mudou.
+# Cada fonte é independente: se uma falhar, as outras são publicadas e a falha aparece como aviso no resumo.
 name: atualiza-dados
 on:
   schedule:
-    - cron: "0 12 * * 1"      # segundas, 9h de Brasília
+    - cron: "0 12 * * 1"      # segundas, 9h de Brasília (o GitHub pode atrasar execuções agendadas)
   workflow_dispatch:
 permissions:
   contents: write
@@ -11,11 +11,21 @@ jobs:
   dados:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
+      # Guarda os arquivos baixados de uma semana para a outra: se uma fonte estiver fora do ar,
+      # usa-se a cópia anterior em vez de deixar aquela parte do painel parada.
+      - name: Restaura os downloads da execução anterior
+        uses: actions/cache@v4
+        with:
+          path: |
+            src/dados/_cache
+            src/empirico/_cache
+          key: downloads-${{ github.run_id }}
+          restore-keys: downloads-
       - name: Baixa dados, gera cenários e testa
         run: python build.py --dados
       - name: Publica se houve mudança nos dados

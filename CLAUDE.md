@@ -84,8 +84,9 @@ Resolvido por Klein (QZ) com checagem de Blanchard–Kahn em `src/teoria/regimes
   MQO + Newey-West em `estatistica.py`). γ estimado ≈ 0 (IC95% < 0,1): apresentar SEMPRE com os limites (viés de seleção,
   mudança de regime/crítica de Lucas, medidas de varejo). Spread da LFT só de 2016 em diante (antes era fixo no TD).
   A API do BCB devolve 304 intermitente: `fontes._get` repete com parâmetro anti-cache.
-- **Captação:** `docs/js/captacao.js` (Brevo/Kit/Substack/personalizado via `data-provedor` e `data-id` no form). Desligado
-  até o autor informar o provedor.
+- **Captação:** `docs/js/captacao.js` (Brevo/Kit/Substack/personalizado via `data-provedor` e `data-id` no form).
+  ATIVO no Kit, formulário 10223744 (testado pelo autor em 21/11/2026). A verificação no navegador desliga o provedor
+  antes de simular envios: nunca mandar dados de teste para a conta real.
 
 ## Regra absoluta
 
@@ -117,4 +118,10 @@ rode `python build.py`.
 - `build.py` carimba `?v=<hash>` em todo CSS/JS do index.html (src/publicacao.py) e roda `tools/verificar_pagina.py`
   (Chrome headless: gráficos, erros de JS, presets, abas, link compartilhável). Só publicar com "TUDO OK".
 - Não usar `requestAnimationFrame` para re-renderizar após controles: o navegador o suspende; renderizar direto.
+- **Robô de dados resiliente (desde 30/11/2026):** em `build.py --dados` cada fonte é uma etapa independente; falha de uma
+  mantém a versão anterior daquela parte e vira AVISO (anotação + resumo no GitHub), sem derrubar a publicação. Downloads
+  ficam em cache entre execuções (`actions/cache`); Tesouro Direto e APIs usam a cópia anterior se o servidor cair.
+  Motivo: em 30/11/2026 o Tesouro Transparente derrubou a conexão e o robô abortou sem publicar os dados do BCB já obtidos.
+- **A verificação no navegador nunca compara com valores fixos de dados** (Selic, crédito direcionado...): compara com
+  `painel.json`/`onda2.json`. Valores fixos quebram o robô na primeira atualização real.
 - `tests/test_pagina.py` exige que todo `$("id")` do JS exista no index.html. Ao renomear um id, mude HTML e JS juntos.

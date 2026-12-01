@@ -1,31 +1,31 @@
 {
  "_comentario": "Dados da Nota de Estatísticas Fiscais do BCB que não estão no SGS. Atualização manual até a Onda 2 automatizar a leitura das tabelas (ver src/empirico/fontes_bcb.py).",
  "juro_implicito_dbgg": {
-  "valor": 13.03,
-  "data": "2026-09",
+  "valor": 12.98,
+  "data": "2026-10",
   "fonte": "BCB, Nota de Estatísticas Fiscais, Tabela 24 (taxa implícita da DBGG, 12 meses)"
  },
  "composicao_dbgg": {
-  "data": "2026-09",
+  "data": "2026-10",
   "fatias": {
-   "Selic (inclui compromissadas)": 56.87,
-   "Preços": 19.95,
-   "Prefixada": 17.86,
-   "Câmbio": 4.57
+   "Selic (inclui compromissadas)": 57.14,
+   "Preços": 19.84,
+   "Prefixada": 17.57,
+   "Câmbio": 4.7
   },
   "outros_tjlp_tr": 0.75,
-  "saldo_rs_milhoes": 11113782.53,
+  "saldo_rs_milhoes": 11268267.83,
   "fonte": "BCB, Nota de Estatísticas Fiscais, Tabelas 21 e 25",
-  "vence_12m": 26.77
+  "vence_12m": 27.1
  },
  "retrato": {
-  "referencia": "set/2026",
-  "fonte": "BCB, Nota de Estatísticas Fiscais (edição 10/2026, dados até set/2026); leitura automática",
+  "referencia": "out/2026",
+  "fonte": "BCB, Nota de Estatísticas Fiscais (edição 11/2026, dados até out/2026); leitura automática",
   "itens": [
    {
     "id": "dbgg",
     "rotulo": "Dívida bruta (DBGG)",
-    "valor": 82.9,
+    "valor": 83.7,
     "unidade": "% do PIB"
    },
    {
@@ -45,9 +45,9 @@
    {
     "id": "selic",
     "rotulo": "Indexada à Selic (com compromissadas)",
-    "valor": 56.9,
+    "valor": 57.1,
     "unidade": "% da DBGG",
-    "nota": "vence em 12 meses: 26,8%"
+    "nota": "vence em 12 meses: 27,1%"
    },
    {
     "id": "sensibilidade",
@@ -104,10 +104,10 @@
   "fonte": "BCB, Notas de Estatísticas Fiscais (Tabela 19) e IPCA (SGS 433); somas anuais compiladas em Wilher (2026), O debate dos juros, Análise Macro"
  },
  "automatico": {
-  "edicao": "202610",
-  "lido_em": "2026-11-23",
-  "dbgg_pct_pib": 82.93,
-  "referencia": "2026-09"
+  "edicao": "202611",
+  "lido_em": "2026-11-30",
+  "dbgg_pct_pib": 83.7,
+  "referencia": "2026-10"
  },
  "verificacao_decomposicao": {
   "periodo": "2016–2025",

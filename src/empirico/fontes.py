@@ -18,21 +18,27 @@ URL_FOCUS = "https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/oda
 URL_COPOM = "https://www.bcb.gov.br/api/servico/sitebcb/copom/comunicados?quantidade=400"
 UA = {"User-Agent": "Mozilla/5.0 (painel-juros)", "Cache-Control": "no-cache", "Pragma": "no-cache"}
 
+# Avisos de fontes que falharam e foram substituídas pela cópia anterior (lidos pelo build.py).
+AVISOS: list[str] = []
 
-def _get(url: str, binario: bool = False, tentativas: int = 5):
-    """GET com novas tentativas. A API do BCB às vezes responde 304 (Not Modified) sem pedido condicional,
-    vindo de um cache intermediário: nesse caso, repete com um parâmetro anti-cache."""
+
+def _get(url: str, binario: bool = False, tentativas: int = 5, timeout: int = 180, espera: float = 2.0):
+    """GET com novas tentativas e espera exponencial (espera, 2·espera, 4·espera..., até 120 s).
+
+    A API do BCB às vezes responde 304 (Not Modified) sem pedido condicional, vindo de um cache
+    intermediário; o servidor do Tesouro Transparente às vezes derruba a conexão ("connection reset").
+    Em ambos os casos, repete com um parâmetro anti-cache."""
     alvo = url
     for i in range(tentativas):
         try:
-            with urllib.request.urlopen(urllib.request.Request(alvo, headers=UA), timeout=180) as r:
+            with urllib.request.urlopen(urllib.request.Request(alvo, headers=UA), timeout=timeout) as r:
                 dados = r.read()
             return dados if binario else json.loads(dados.decode("utf-8"))
         except Exception:
             if i == tentativas - 1:
                 raise
             alvo = url + ("&" if "?" in url else "?") + f"nc={int(time.time() * 1000)}{i}"
-            time.sleep(2 * (i + 1))
+            time.sleep(min(120.0, espera * 2 ** i))
 
 
 def _cache_json(nome: str, produtor, renovar: bool):
@@ -40,7 +46,13 @@ def _cache_json(nome: str, produtor, renovar: bool):
     arq = CACHE / nome
     if arq.exists() and not renovar:
         return json.loads(arq.read_text(encoding="utf-8"))
-    dados = produtor()
+    try:
+        dados = produtor()
+    except Exception as e:
+        if not arq.exists():
+            raise
+        AVISOS.append(f"{nome}: download falhou ({e}); usada a cópia anterior")
+        return json.loads(arq.read_text(encoding="utf-8"))
     arq.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
     return dados
 
@@ -50,7 +62,13 @@ def tesouro_direto(renovar: bool = False) -> pd.DataFrame:
     CACHE.mkdir(exist_ok=True)
     arq = CACHE / "PrecoTaxaTesouroDireto.csv"
     if renovar or not arq.exists():
-        arq.write_bytes(_get(URL_TD, binario=True))
+        try:
+            # arquivo de ~15 MB, servidor instável: mais tentativas, tempo limite e esperas maiores (5 s a 2 min)
+            arq.write_bytes(_get(URL_TD, binario=True, tentativas=7, timeout=300, espera=5.0))
+        except Exception as e:
+            if not arq.exists():
+                raise
+            AVISOS.append(f"Tesouro Direto: download falhou ({e}); usada a cópia anterior")
     df = pd.read_csv(arq, sep=";", decimal=",")
     df["data"] = pd.to_datetime(df["Data Base"], dayfirst=True)
     df["vencimento"] = pd.to_datetime(df["Data Vencimento"], dayfirst=True)
