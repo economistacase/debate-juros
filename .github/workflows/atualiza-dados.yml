@@ -1,24 +1,55 @@
-# Atualiza os dados do BCB (SGS, Focus, Nota Fiscal) e do Tesouro Direto toda semana e publica se algo mudou.
+# Atualiza os dados do BCB (SGS, Focus, Nota Fiscal) e do Tesouro Direto uma vez por semana e publica se algo mudou.
+#
+# Agendamento redundante (mesma solução do Boletim Macroeconômico Semanal): o GitHub não garante horário de tarefas
+# agendadas e descarta ou atrasa execuções em horários "redondos" (em 23/11 e 30/11 o robô rodou com 11 a 13 horas
+# de atraso; em 07/12 a execução foi descartada). Por isso há vários horários de segunda a quinta, em minutos
+# "quebrados". A guarda semanal faz só a PRIMEIRA execução bem-sucedida da semana atualizar; as demais encerram em segundos.
 # Cada fonte é independente: se uma falhar, as outras são publicadas e a falha aparece como aviso no resumo.
 name: atualiza-dados
 on:
   schedule:
-    - cron: "0 12 * * 1"      # segundas, 9h de Brasília (o GitHub pode atrasar execuções agendadas)
-  workflow_dispatch:
+    - cron: "37 10 * * 1-4"    # 07:37 de Brasília, segunda a quinta
+    - cron: "37 14 * * 1-4"    # 11:37
+    - cron: "37 18 * * 1-4"    # 15:37
+  workflow_dispatch:            # execução manual: sempre atualiza, ignorando a guarda semanal
 permissions:
   contents: write
+  actions: read                 # para a guarda consultar as execuções anteriores
+concurrency:
+  group: atualiza-dados         # nunca duas execuções ao mesmo tempo (evita commits concorrentes)
+  cancel-in-progress: false
 jobs:
   dados:
     runs-on: ubuntu-latest
     steps:
+      - name: Guarda semanal (já houve atualização bem-sucedida nesta semana?)
+        id: guarda
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "Execução manual: atualiza sempre."; echo "rodar=1" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          SEGUNDA=$(date -u -d "-$(( $(date -u +%u) - 1 )) days" +%Y-%m-%d)
+          N=$(gh run list -R "$GITHUB_REPOSITORY" --workflow atualiza-dados.yml --status success \
+                --created ">=$SEGUNDA" --json databaseId --jq length)
+          if [ "${N:-0}" -gt 0 ]; then
+            echo "Já houve $N atualização(ões) bem-sucedida(s) desde $SEGUNDA: nada a fazer."; echo "rodar=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "Primeira atualização da semana (desde $SEGUNDA)."; echo "rodar=1" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v5
+        if: steps.guarda.outputs.rodar == '1'
       - uses: actions/setup-python@v6
+        if: steps.guarda.outputs.rodar == '1'
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
+        if: steps.guarda.outputs.rodar == '1'
       # Guarda os arquivos baixados de uma semana para a outra: se uma fonte estiver fora do ar,
       # usa-se a cópia anterior em vez de deixar aquela parte do painel parada.
       - name: Restaura os downloads da execução anterior
+        if: steps.guarda.outputs.rodar == '1'
         uses: actions/cache@v4
         with:
           path: |
@@ -29,19 +60,23 @@ jobs:
       # Segunda via para o arquivo do Tesouro Direto (~15 MB): o servidor às vezes recusa conexões do Python
       # a partir da nuvem. O curl tenta com as próprias repetições; só aceita o arquivo se for o CSV esperado.
       - name: Baixa o arquivo do Tesouro Direto (segunda via, curl)
+        if: steps.guarda.outputs.rodar == '1'
         continue-on-error: true
         run: |
           mkdir -p src/empirico/_cache
           URL="https://www.tesourotransparente.gov.br/ckan/dataset/df56aa42-484a-4a59-8184-7676580c81e3/resource/796d2059-14e9-44e3-80c9-2d9e30b405c1/download/PrecoTaxaTesouroDireto.csv"
-          if curl -fsSL --retry 6 --retry-all-errors --retry-delay 30 --max-time 900 -A "Mozilla/5.0" -o /tmp/td.csv "$URL"              && head -c 300 /tmp/td.csv | grep -q "Tipo Titulo"; then
+          if curl -fsSL --retry 6 --retry-all-errors --retry-delay 30 --max-time 900 -A "Mozilla/5.0" -o /tmp/td.csv "$URL" \
+             && head -c 300 /tmp/td.csv | grep -q "Tipo Titulo"; then
             mv /tmp/td.csv src/empirico/_cache/PrecoTaxaTesouroDireto.csv
             echo "Tesouro Direto baixado pelo curl: $(wc -c < src/empirico/_cache/PrecoTaxaTesouroDireto.csv) bytes"
           else
             echo "::warning title=Tesouro Direto::curl não conseguiu baixar; o build tentará pelo Python e, se falhar, usará a cópia anterior"
           fi
       - name: Baixa dados, gera cenários e testa
+        if: steps.guarda.outputs.rodar == '1'
         run: python build.py --dados
       - name: Publica se houve mudança nos dados
+        if: steps.guarda.outputs.rodar == '1'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -50,5 +85,7 @@ jobs:
             echo "Sem dados novos."
           else
             git commit -m "Dados: atualização automática do BCB ($(date +%Y-%m-%d))"
+            # incorpora o que tiver chegado ao GitHub durante a execução; nos arquivos de dados, vale a versão recém-gerada
+            git pull --rebase -X theirs origin main
             git push
           fi

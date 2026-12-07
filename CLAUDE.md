@@ -18,7 +18,7 @@ depende de um modelo de como os agentes reagem". Este projeto ocupa exatamente e
   5793, 5760, 4382, 3696 — códigos conferidos pelo nome oficial) e Focus (IPCA 12m) e grava
   `docs/data/painel.json`; `docs/js/dados.js` desenha placar, conta da dívida e gráficos. Juro implícito
   da DBGG e composição por indexador não estão no SGS: ficam em `src/dados/nota_fiscal.json`
-  (atualização manual). Workflow `atualiza-dados.yml` roda toda segunda. Fluxo de página:
+  (atualização automática pela Nota). Workflow `atualiza-dados.yml`: atualização semanal com agendamento redundante. Fluxo de página:
   dados → intuição (laboratório) → dados reais no laboratório (Onda 2).
 - **Onda 1 (atual): Laboratório Teórico.** Página estática em `docs/` (GitHub Pages) com três blocos
   interativos (dívida, Fisher–Taylor, regimes monetário × fiscal) e um mapa do debate. Motor de cálculo
@@ -122,6 +122,10 @@ rode `python build.py`.
   mantém a versão anterior daquela parte e vira AVISO (anotação + resumo no GitHub), sem derrubar a publicação. Downloads
   ficam em cache entre execuções (`actions/cache`); Tesouro Direto e APIs usam a cópia anterior se o servidor cair.
   Motivo: em 30/11/2026 o Tesouro Transparente derrubou a conexão e o robô abortou sem publicar os dados do BCB já obtidos.
+- **Agendamento redundante (desde 07/12/2026), como no Boletim Macro:** o GitHub atrasa/descarta crons em horário
+  "redondo" (atrasos de 11–13 h em 23/11 e 30/11; execução descartada em 07/12). Horários `37 10|14|18 * * 1-4` (UTC) e
+  guarda semanal: só a primeira execução bem-sucedida da semana atualiza; as outras encerram em segundos. Execução manual
+  (`workflow_dispatch`) ignora a guarda. `concurrency` impede execuções simultâneas; o push faz `pull --rebase -X theirs`.
 - **A verificação no navegador nunca compara com valores fixos de dados** (Selic, crédito direcionado...): compara com
   `painel.json`/`onda2.json`. Valores fixos quebram o robô na primeira atualização real.
 - `tests/test_pagina.py` exige que todo `$("id")` do JS exista no index.html. Ao renomear um id, mude HTML e JS juntos.
