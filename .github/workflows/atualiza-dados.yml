@@ -86,6 +86,6 @@ jobs:
           else
             git commit -m "Dados: atualização automática do BCB ($(date +%Y-%m-%d))"
             # incorpora o que tiver chegado ao GitHub durante a execução; nos arquivos de dados, vale a versão recém-gerada
-            git pull --rebase -X theirs origin main
+            git pull --rebase --autostash -X theirs origin main   # autostash: o build também regera arquivos fora do commit
             git push
           fi

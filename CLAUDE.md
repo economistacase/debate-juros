@@ -125,7 +125,7 @@ rode `python build.py`.
 - **Agendamento redundante (desde 07/12/2026), como no Boletim Macro:** o GitHub atrasa/descarta crons em horário
   "redondo" (atrasos de 11–13 h em 23/11 e 30/11; execução descartada em 07/12). Horários `37 10|14|18 * * 1-4` (UTC) e
   guarda semanal: só a primeira execução bem-sucedida da semana atualiza; as outras encerram em segundos. Execução manual
-  (`workflow_dispatch`) ignora a guarda. `concurrency` impede execuções simultâneas; o push faz `pull --rebase -X theirs`.
+  (`workflow_dispatch`) ignora a guarda. `concurrency` impede execuções simultâneas; o push faz `pull --rebase --autostash -X theirs` (o build regera arquivos fora do commit).
 - **A verificação no navegador nunca compara com valores fixos de dados** (Selic, crédito direcionado...): compara com
   `painel.json`/`onda2.json`. Valores fixos quebram o robô na primeira atualização real.
 - `tests/test_pagina.py` exige que todo `$("id")` do JS exista no index.html. Ao renomear um id, mude HTML e JS juntos.
